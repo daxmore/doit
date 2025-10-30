@@ -1,0 +1,14 @@
+/* This file is for custom CSS that cannot be expressed with Tailwind.
+  Most styling is handled by the Tailwind v4 Browser CDN in the <style type="text/tailwindcss">
+  block within index.html.
+*/
+
+/* Example of a complex animation or utility not in Tailwind */
+.calendar-day-cell {
+    min-height: 100px;
+    transition: background-color 0.2s;
+}
+
+.calendar-day-cell:hover {
+    background-color: #1c1c1d;
+}
