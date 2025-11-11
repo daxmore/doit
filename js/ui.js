@@ -142,17 +142,36 @@ export function renderStats(tasks) {
 // --- Task Rendering ---
 export function renderTasks(tasks, view) {
     // Clear all views
-    getEl('#task-list-body').innerHTML = '';
-    getEl('#board-col-todo').innerHTML = '';
-    getEl('#board-col-completed').innerHTML = '';
+    const listBody = getEl('#task-list-body');
+    if (listBody) listBody.innerHTML = '';
+    
+    const boardTodo = getEl('#board-col-todo');
+    if (boardTodo) boardTodo.innerHTML = '';
+
+    const boardCompleted = getEl('#board-col-completed');
+    if (boardCompleted) boardCompleted.innerHTML = '';
+    
+    const taskGrid = getEl('#task-grid');
+    if (taskGrid) taskGrid.innerHTML = '';
+
 
     if (view === 'list') {
-        const listBody = getEl('#task-list-body');
-        if (tasks.length > 0) {
-            tasks.forEach(task => {
-                listBody.innerHTML += createTaskListItemHTML(task);
-            });
-        }
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const overdueTasks = tasks.filter(t => t.dueDate && new Date(t.dueDate) < today && t.status !== 'completed');
+        const todayTasks = tasks.filter(t => t.dueDate && new Date(t.dueDate).getTime() === today.getTime() && t.status !== 'completed');
+        const upcomingTasks = tasks.filter(t => t.dueDate && new Date(t.dueDate) > today && t.status !== 'completed');
+        const noDateTasks = tasks.filter(t => !t.dueDate && t.status !== 'completed');
+        const completedTasks = tasks.filter(t => t.status === 'completed');
+
+        const taskGrid = getEl('#task-grid');
+        taskGrid.innerHTML = `
+            ${createTaskListHTML('Overdue', overdueTasks, 'border-red-500/50')}
+            ${createTaskListHTML('Today', todayTasks, 'border-orange-500/50')}
+            ${createTaskListHTML('Upcoming', upcomingTasks, 'border-blue-500/50')}
+            ${createTaskListHTML('Completed', completedTasks, 'border-green-500/50')}
+        `;
     }
 
     if (view === 'board') {
@@ -180,6 +199,20 @@ export function renderTasks(tasks, view) {
     }
 
     lucide.createIcons();
+}
+
+function createTaskListHTML(title, tasks, borderColor) {
+    return `
+        <div class="task-list-container">
+            <h3 class="text-lg font-semibold mb-3 flex items-center justify-between ${borderColor.replace('border-', 'text-').replace('/50', '')}">
+                <span>${title}</span>
+                <span class="text-sm font-mono bg-white/10 px-2 py-1 rounded-full">${tasks.length}</span>
+            </h3>
+            <div class="space-y-3 task-list-items" data-list-title="${title}">
+                ${tasks.length > 0 ? tasks.map(createTaskBoardCardHTML).join('') : '<div class="text-center py-8 text-gray-500 text-sm">No tasks</div>'}
+            </div>
+        </div>
+    `;
 }
 
 export function checkEmptyState(taskCount) {
@@ -265,91 +298,8 @@ function formatDueDate(dueDate) {
     return due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+
 // --- HTML Templates ---
-function createTaskListItemHTML(task) {
-    const isCompleted = task.status === 'completed';
-    return `
-    <tr data-task-id="${task.id}" class="group relative transition-all duration-300 border-b border-white/10 hover:bg-white/5">
-        <!-- Selection & Status -->
-        <td class="p-4 w-12">
-            <div class="flex items-center justify-center">
-                <label class="relative cursor-pointer">
-                    <input 
-                        type="checkbox" 
-                        data-action="toggle-status" 
-                        ${isCompleted ? 'checked' : ''} 
-                        class="peer sr-only"
-                    >
-                    <div class="w-5 h-5 rounded-md border-2 border-white/20 bg-transparent peer-checked:bg-white peer-checked:border-white transition-all duration-200 flex items-center justify-center">
-                        <svg class="w-3 h-3 text-black opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
-                        </svg>
-                    </div>
-                </label>
-            </div>
-        </td>
-
-        <!-- Priority Indicator -->
-        <td class="p-4 w-2">
-            <div class="w-1.5 h-8 rounded-full ${getPriorityColor(task.priority)} transition-all duration-300"></div>
-        </td>
-
-        <!-- Task Content -->
-        <td class="p-4 flex-1">
-            <div class="flex flex-col gap-1.5">
-                <div class="flex items-center gap-3">
-                    <h3 class="font-semibold text-[15px] ${isCompleted ? 'line-through text-white/40' : 'text-white/90'} transition-all duration-300 group-hover:text-white">
-                        ${task.title}
-                    </h3>
-                    ${getPriorityBadge(task.priority)}
-                </div>
-                ${task.description ? `
-                    <p class="text-sm ${isCompleted ? 'line-through text-white/30' : 'text-white/50'} transition-all duration-300 leading-relaxed">
-                        ${task.description.length > 80 ? task.description.substring(0, 80) + '...' : task.description}
-                    </p>
-                ` : ''}
-                
-                <!-- Task Meta Info -->
-                <div class="flex items-center gap-4 mt-1">
-                    ${getStatusBadge(task.status)}
-                    ${task.dueDate ? `
-                        <div class="flex items-center gap-1.5 text-xs ${getDueDateColor(task.dueDate)}">
-                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
-                            <span>${formatDueDate(task.dueDate)}</span>
-                        </div>
-                    ` : ''}
-                    ${task.category ? `
-                        <div class="flex items-center gap-1.5 text-xs text-white/50">
-                            <i data-lucide="tag" class="w-3.5 h-3.5"></i>
-                            <span>${task.category}</span>
-                        </div>
-                    ` : ''}
-                </div>
-            </div>
-        </td>
-
-        <!-- Actions -->
-        <td class="p-4 w-32">
-            <div class="flex items-center justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                <button 
-                    data-action="edit" 
-                    class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-all duration-200 hover:scale-105"
-                    title="Edit task"
-                >
-                    <i data-lucide="edit-2" class="w-4 h-4"></i>
-                </button>
-                <button 
-                    data-action="delete" 
-                    class="p-2 rounded-lg bg-white/10 hover:bg-red-500/20 text-white/80 hover:text-red-400 transition-all duration-200 hover:scale-105"
-                    title="Delete task"
-                >
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
-            </div>
-        </td>
-    </tr>
-    `;
-}
 
 function createTaskBoardCardHTML(task) {
     const isCompleted = task.status === 'completed';
@@ -357,7 +307,19 @@ function createTaskBoardCardHTML(task) {
         <div data-task-id="${task.id}" class="bg-black border border-white/10 rounded-lg p-4 space-y-3 task-card hover:border-white/20 transition-all duration-200 group">
             <div class="flex justify-between items-start gap-3">
                 <div class="flex items-start gap-3 flex-1">
-                    <div class="w-1 h-16 rounded-full ${getPriorityColor(task.priority)} flex-shrink-0 mt-1"></div>
+                    <label class="relative cursor-pointer mt-1">
+                        <input 
+                            type="checkbox" 
+                            data-action="toggle-status" 
+                            ${isCompleted ? 'checked' : ''} 
+                            class="peer sr-only"
+                        >
+                        <div class="w-5 h-5 rounded-md border-2 border-white/20 bg-transparent peer-checked:bg-white peer-checked:border-white transition-all duration-200 flex items-center justify-center">
+                            <svg class="w-3 h-3 text-black opacity-0 peer-checked:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                        </div>
+                    </label>
                     <div class="flex-1">
                         <h4 class="font-semibold text-[15px] ${isCompleted ? 'line-through text-white/40' : 'text-white/90'} mb-1">
                             ${task.title}
@@ -372,7 +334,7 @@ function createTaskBoardCardHTML(task) {
                 ${getPriorityBadge(task.priority)}
             </div>
             
-            <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2 pl-8">
                 ${getStatusBadge(task.status)}
                 ${task.category ? `
                     <div class="flex items-center gap-1.5 text-xs text-white/50">
@@ -382,13 +344,13 @@ function createTaskBoardCardHTML(task) {
                 ` : ''}
             </div>
             
-            <div class="flex justify-between items-center pt-3 border-t border-white/10 mt-3">
-                ${task.dueDate ? `
+            <div class="flex justify-between items-center pt-3 border-t border-white/10 mt-3 pl-8">
+                ${task.dueDate && task.status !== 'completed' ? `
                     <span class="text-xs ${getDueDateColor(task.dueDate)} flex items-center gap-1.5">
                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
                         ${formatDueDate(task.dueDate)}
                     </span>
-                ` : '<span class="text-xs text-white/40">No due date</span>'}
+                ` : `<span class="text-xs text-white/40">${task.status === 'completed' ? 'Completed' : 'No due date'}</span>`}
                 
                 <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
                     <button 

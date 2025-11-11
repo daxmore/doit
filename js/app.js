@@ -93,10 +93,44 @@ function getFilteredTasks() {
         return categoryMatch && searchMatch && dateMatch && viewMatch;
     });
 
-    // Sort tasks: completed tasks at the bottom, otherwise by creation date
+    // Sort tasks
     filtered.sort((a, b) => {
+        // Completed tasks always at the bottom
         if (a.status === 'completed' && b.status !== 'completed') return 1;
         if (a.status !== 'completed' && b.status === 'completed') return -1;
+        if (a.status === 'completed' && b.status === 'completed') {
+            return new Date(b.updatedAt) - new Date(a.updatedAt); // Sort completed tasks by completion time
+        }
+
+        const aDueDate = a.dueDate ? new Date(a.dueDate) : null;
+        const bDueDate = b.dueDate ? new Date(b.dueDate) : null;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        // Group by due date status: Overdue > Today > Upcoming > No Due Date
+        const getTaskStatus = (date) => {
+            if (!date) return 3; // No Due Date
+            if (date < today) return 0; // Overdue
+            if (date.getTime() === today.getTime()) return 1; // Today
+            return 2; // Upcoming
+        };
+
+        const aStatus = getTaskStatus(aDueDate);
+        const bStatus = getTaskStatus(bDueDate);
+
+        if (aStatus !== bStatus) {
+            return aStatus - bStatus;
+        }
+
+        // Within the same group, sort by due date
+        if (aDueDate && bDueDate) {
+            if (aStatus === 0) { // Overdue, oldest first
+                return aDueDate - bDueDate;
+            }
+            return aDueDate - bDueDate; // Upcoming, soonest first
+        }
+
+        // If due dates are the same or both are null, sort by creation date
         return new Date(b.createdAt) - new Date(a.createdAt);
     });
 
@@ -146,10 +180,42 @@ function setupEventListeners() {
     getEl('#search-bar').addEventListener('input', handleSearch);
     getEl('#date-filter-apply').addEventListener('click', handleDateFilter);
 
+    // Quick Add Task
+    getEl('#quick-add-task-input').addEventListener('keypress', handleQuickAddTask);
+
     // Spotlight Effect (REMOVED)
 }
 
 // --- EVENT HANDLERS ---
+
+function handleQuickAddTask(e) {
+    if (e.key === 'Enter') {
+        const title = e.target.value.trim();
+        if (title) {
+            const newTask = {
+                id: `task-${Date.now()}`,
+                title: title,
+                description: '',
+                dueDate: null,
+                priority: 'low',
+                category: appState.currentCategory !== 'All' ? appState.currentCategory : null,
+                status: 'todo',
+                createdAt: new Date().toISOString(),
+            };
+            appState.tasks.unshift(newTask);
+            storage.saveTasks(appState.tasks);
+            refreshAllUI();
+            ui.showToast('Task added successfully!', 'success');
+            e.target.value = ''; // Clear input
+
+            // Animate new task
+            setTimeout(() => {
+                const newTaskEl = document.querySelector(`[data-task-id="${newTask.id}"]`);
+                if (newTaskEl) animations.animateTaskIn(newTaskEl);
+            }, 100);
+        }
+    }
+}
 
 function handleViewChange(e) {
     const link = e.target.closest('[data-view]');
@@ -271,23 +337,29 @@ function handleTaskFormSubmit(e) {
 }
 
 function handleTaskAction(e) {
-    const button = e.target.closest('[data-action]');
-    if (!button) return;
+    const taskEl = e.target.closest('[data-task-id]');
+    if (!taskEl) return;
 
-    const action = button.dataset.action;
-    const taskEl = button.closest('[data-task-id]');
     const taskId = taskEl.dataset.taskId;
+    const actionTarget = e.target.closest('[data-action]');
 
-    switch (action) {
-        case 'edit':
-            openEditTaskModal(taskId);
-            break;
-        case 'delete':
-            ui.openDeleteTaskModal(taskId);
-            break;
-        case 'toggle-status':
-             toggleTaskStatus(taskId);
-            break;
+    if (actionTarget) {
+        const action = actionTarget.dataset.action;
+        switch (action) {
+            case 'edit':
+                openEditTaskModal(taskId);
+                break;
+            case 'delete':
+                ui.openDeleteTaskModal(taskId);
+                break;
+            case 'toggle-status':
+                // This is handled by the checkbox itself, but we can also handle it here if needed
+                toggleTaskStatus(taskId);
+                break;
+        }
+    } else if (e.target.closest('a, button') === null) {
+        // If the click was not on a button or link, toggle status
+        toggleTaskStatus(taskId);
     }
 }
 
