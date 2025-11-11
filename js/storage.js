@@ -7,53 +7,8 @@ import { DB_NAME } from './constants.js';
 export function loadData() {
     const db = localStorage.getItem(DB_NAME);
     const defaults = {
-        tasks: [
-            {
-                id: "task-1",
-                title: "Design the dashboard UI",
-                description: "Create mockups in Figma for all views.",
-                dueDate: "2025-11-05",
-                priority: "high",
-                status: "in-progress",
-                category: "Work",
-                createdAt: "2025-10-30T10:00:00Z",
-                updatedAt: "2025-10-30T11:00:00Z"
-            },
-            {
-                id: "task-2",
-                title: "Develop the storage layer",
-                description: "Implement localStorage functions for CRUD.",
-                dueDate: "2025-11-02",
-                priority: "high",
-                status: "todo",
-                category: "Work",
-                createdAt: "2025-10-30T12:00:00Z",
-                updatedAt: "2025-10-30T12:00:00Z"
-            },
-            {
-                id: "task-3",
-                title: "Buy groceries",
-                description: "Milk, eggs, bread.",
-                dueDate: "2025-10-31",
-                priority: "medium",
-                status: "todo",
-                category: "Personal",
-                createdAt: "2025-10-30T14:00:00Z",
-                updatedAt: "2025-10-30T14:00:00Z"
-            },
-            {
-                id: "task-4",
-                title: "Review analytics report",
-                description: "Check Q3 performance and prepare presentation.",
-                dueDate: "2025-10-31",
-                priority: "urgent",
-                status: "completed",
-                category: "Work",
-                createdAt: "2025-10-29T09:00:00Z",
-                updatedAt: "2025-10-29T15:00:00Z"
-            }
-        ],
-        categories: ["Work", "Personal", "Shopping"],
+        tasks: [],
+        categories: [],
         settings: {
             theme: "dark",
             defaultView: "list"
